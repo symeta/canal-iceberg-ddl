@@ -1,0 +1,4 @@
+account_id        = "111122223333"
+region            = "us-west-2"
+name              = "canal-ddl-poc"
+api_allowed_cidrs = ["203.0.113.10/32"] # 你的公网 IP，可用 curl https://checkip.amazonaws.com 查看

@@ -1,0 +1,20 @@
+# DDL 策略。改完后需要重启作业才生效；写错的值会让作业启动失败，不会静默忽略。
+default:
+  drop_table:        ignore_and_alert      # 例1：上游删表，数仓保留。可选 ignore / ignore_and_alert / pause_and_alert
+  truncate_table:    ignore_and_alert      # 含 ALTER TABLE ... DROP/TRUNCATE PARTITION。可选同上
+  rename_table:      pause_and_alert       # 可选 pause_and_alert / ignore_and_alert
+  recreate_table:    pause_and_alert       # 删表后又建同名表。可选 pause_and_alert / ignore_and_alert
+  add_column:        apply                 # 例2：加列同步。可选 apply / ignore_and_alert
+  widen_type:        apply                 # int→bigint 等。可选 apply / add_versioned_column
+  incompatible_type: add_versioned_column  # int→varchar 等，新增 xxx_v2。可选 add_versioned_column / pause_and_alert
+  drop_column:       keep_null             # 列保留，新写入为 NULL（第一版只支持这个值）
+  rename_column:     add_new_keep_old      # 新增新列，旧列保留（第一版只支持这个值）
+
+# 按表覆盖，键是 上游库.上游表（小写）
+tables:
+  trade.audit_log:
+    add_column: ignore_and_alert
+  # 表被暂停、人工确认后，写一个新的 resume_token 并重启即可恢复。
+  # 暂停期间的数据不会自动补，需要从 raw 表重放。
+  # trade.orders:
+  #   resume_token: "2026-12-30-1"

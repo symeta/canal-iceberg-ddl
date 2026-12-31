@@ -1,0 +1,1 @@
+{"id": 18, "database": "trade", "table": "orders", "type": "ERASE", "isDdl": true, "sql": "DROP TABLE orders", "es": 1767000018000, "ts": 1767000018050, "pkNames": null, "mysqlType": null, "sqlType": null, "data": null, "old": null}

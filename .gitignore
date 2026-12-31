@@ -1,0 +1,10 @@
+.kubeconfig
+.image-tag
+.demo-state/
+target/
+local/
+infra/.terraform/
+infra/*.tfstate*
+infra/*.tfplan
+infra/terraform.tfvars
+.DS_Store

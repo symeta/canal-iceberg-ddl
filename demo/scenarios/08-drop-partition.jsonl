@@ -1,0 +1,1 @@
+{"id": 16, "database": "trade", "table": "orders", "type": "ALTER", "isDdl": true, "sql": "ALTER TABLE orders DROP PARTITION p202611", "es": 1767000016000, "ts": 1767000016050, "pkNames": null, "mysqlType": null, "sqlType": null, "data": null, "old": null}

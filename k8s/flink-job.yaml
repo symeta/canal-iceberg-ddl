@@ -1,0 +1,49 @@
+# 一个 Flink 作业。deploy.sh 用它渲染出 5 个：1 个 Java 策略作业 + 4 个 Flink SQL 作业。
+# ${...} 由 deploy.sh 替换。
+apiVersion: flink.apache.org/v1beta1
+kind: FlinkDeployment
+metadata:
+  name: ${JOB_NAME}
+  namespace: lake
+spec:
+  image: ${IMAGE}
+  flinkVersion: v1_20
+  serviceAccount: flink # 绑定了能读写 S3 和 Glue 的 IAM 角色
+  flinkConfiguration:
+    taskmanager.numberOfTaskSlots: "1"
+    execution.checkpointing.interval: 10s # 每次 checkpoint 提交一次 Iceberg，生产建议 1~5 分钟
+    execution.checkpointing.min-pause: 5s
+    execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION
+    execution.checkpointing.dir: s3://${BUCKET}/flink/checkpoints/${JOB_NAME}
+    execution.checkpointing.savepoint-dir: s3://${BUCKET}/flink/savepoints/${JOB_NAME}
+    high-availability.type: kubernetes
+    high-availability.storageDir: s3://${BUCKET}/flink/ha/${JOB_NAME}
+    fs.s3a.aws.credentials.provider: com.amazonaws.auth.WebIdentityTokenCredentialsProvider
+    restart-strategy.type: exponential-delay
+    classloader.check-leaked-classloader: "false"
+    kubernetes.jobmanager.cpu.limit-factor: "4" # 启动时允许多用 CPU
+    kubernetes.taskmanager.cpu.limit-factor: "4"
+  jobManager:
+    resource: { cpu: 0.25, memory: 1600m }
+  taskManager:
+    resource: { cpu: 0.5, memory: 2048m }
+  podTemplate:
+    spec:
+      containers:
+        - name: flink-main-container
+          volumeMounts:
+            - { name: conf, mountPath: /opt/poc/conf }
+            - { name: sql, mountPath: /opt/poc/sql }
+      volumes:
+        - name: conf # cluster.properties 和 ddl-policy.yaml
+          configMap: { name: poc-conf }
+        - name: sql # sql/ 目录下的文件
+          configMap: { name: poc-sql }
+  job:
+    jarURI: local:///opt/flink/usrlib/canal-iceberg-ddl.jar
+    entryClass: poc.ddl.Main
+    args: ${JOB_ARGS}
+    parallelism: 1
+    state: running
+    # last-state：重启时从 checkpoint 继续。stateless：重启时不用旧状态，由 StartPosition 计算从哪里重读
+    upgradeMode: ${UPGRADE_MODE}

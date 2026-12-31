@@ -1,0 +1,1 @@
+{"id": 17, "database": "trade", "table": "orders", "type": "TRUNCATE", "isDdl": true, "sql": "TRUNCATE TABLE orders", "es": 1767000017000, "ts": 1767000017050, "pkNames": null, "mysqlType": null, "sqlType": null, "data": null, "old": null}

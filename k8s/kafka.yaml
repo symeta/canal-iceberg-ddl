@@ -1,0 +1,96 @@
+# 3 个 Kafka broker（KRaft，无 ZooKeeper），分布在 3 个可用区，数据存 EBS
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: gp3
+provisioner: ebs.csi.aws.com
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  type: gp3
+  encrypted: "true"
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: broker
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: lake
+spec:
+  replicas: 3
+  roles: [controller, broker]
+  storage:
+    type: persistent-claim
+    size: 20Gi
+    class: gp3
+    deleteClaim: true
+  resources:
+    requests: { cpu: 500m, memory: 2Gi }
+    limits: { memory: 2Gi }
+  template:
+    pod:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              strimzi.io/pool-name: broker
+---
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: lake
+  namespace: kafka
+spec:
+  kafka:
+    listeners:
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false # 验证环境只在集群内访问；生产请开 TLS 和认证
+    config:
+      default.replication.factor: 3
+      min.insync.replicas: 2
+      offsets.topic.replication.factor: 3
+      transaction.state.log.replication.factor: 3
+      transaction.state.log.min.isr: 2
+      auto.create.topics.enable: false
+  entityOperator:
+    topicOperator: {}
+---
+# Canal 写入的原始 topic。单分区保证 DDL 和数据的先后顺序
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: canal-trade
+  namespace: kafka
+  labels: { strimzi.io/cluster: lake }
+spec:
+  partitions: 1
+  replicas: 3
+  config: { retention.ms: 604800000 }
+---
+# 策略作业输出：只剩数据，DDL 已处理掉
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: canal-trade-clean
+  namespace: kafka
+  labels: { strimzi.io/cluster: lake }
+spec:
+  partitions: 1
+  replicas: 3
+  config: { retention.ms: 604800000 }
+---
+# 策略作业输出：每条 DDL 怎么处理的
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: canal-trade-audit
+  namespace: kafka
+  labels: { strimzi.io/cluster: lake }
+spec:
+  partitions: 1
+  replicas: 3
+  config: { retention.ms: 604800000 }
